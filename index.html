@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Presensi SDN 2 Bendosari Berkharisma</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        .sidebar-link.active {
+            background-color: #1e3a8a;
+            border-left: 4px solid #f59e0b;
+        }
+        @media print {
+            body * { visibility: hidden; }
+            #area-cetak, #area-cetak * { visibility: visible; }
+            #area-cetak { position: absolute; left: 0; top: 0; width: 400px; height: 240px; }
+        }
+        #card-qrcode img {
+            display: inline-block !important;
+        }
+        #reader {
+            border: none !important;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        #reader video {
+            border-radius: 12px;
+            object-fit: cover;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans antialiased">
+
+    <div class="flex h-screen overflow-hidden relative">
+        
+        <div id="sidebar-menu" class="fixed inset-y-0 left-0 w-64 bg-blue-900 text-white flex flex-col shadow-xl z-30 transform -translate-x-full lg:translate-x-0 lg:relative transition-transform duration-300 ease-in-out">
+            <div class="p-5 text-center border-b border-blue-800 bg-blue-950 flex justify-between items-center lg:block">
+                <div class="w-full">
+                    <h1 class="text-lg font-bold tracking-wider">SDN 2 BENDOSARI</h1>
+                    <p class="text-xs text-amber-400 font-semibold mt-1"><i class="fa-solid fa-star"></i> BERKHARISMA <i class="fa-solid fa-star"></i></p>
+                </div>
+                <button onclick="toggleSidebar()" class="text-white text-xl p-2 lg:hidden focus:outline-none hover:text-amber-400">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <nav class="flex-1 p-4 space-y-2 overflow-y-auto">
+                <button onclick="switchMenu('dashboard')" id="btn-dashboard" class="sidebar-link active w-full flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-800 transition text-sm">
+                    <i class="fa-solid fa-chart-pie w-5"></i> <span>Dashboard & Grafik</span>
+                </button>
+                <button onclick="switchMenu('input-siswa')" id="btn-input-siswa" class="sidebar-link w-full flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-800 transition text-sm">
+                    <i class="fa-solid fa-user-gear w-5"></i> <span>Kelola & Input Siswa</span>
+                </button>
+                <button onclick="switchMenu('scan-kamera')" id="btn-scan-kamera" class="sidebar-link w-full flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-800 transition text-sm">
+                    <i class="fa-solid fa-camera w-5 text-emerald-400"></i> <span class="font-semibold text-emerald-300">Scan Kamera HP Guru</span>
+                </button>
+                <button onclick="switchMenu('scan-presensi')" id="btn-scan-presensi" class="sidebar-link w-full flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-800 transition text-sm">
+                    <i class="fa-solid fa-qrcode w-5"></i> <span>Scan Alat / Input Manual</span>
+                </button>
+                <button onclick="switchMenu('rekap-kelas')" id="btn-rekap-kelas" class="sidebar-link w-full flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-800 transition text-sm">
+                    <i class="fa-solid fa-users-rectangle w-5"></i> <span class="text-left">Rekap Bulanan per Kelas</span>
+                </button>
+                <button onclick="switchMenu('form-cetak-kustom')" id="btn-form-cetak-kustom" class="sidebar-link w-full flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-800 transition text-sm">
+                    <i class="fa-solid fa-address-card w-5 text-amber-400"></i> <span class="font-semibold text-amber-300">Input Cetak Kustom</span>
+                </button>
+                <button onclick="switchMenu('cetak-kartu')" id="btn-cetak-kartu" class="sidebar-link w-full flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-800 transition text-sm">
+                    <i class="fa-solid fa-id-card w-5"></i> <span>Pratinjau Kartu</span>
+                </button>
+                <button onclick="switchMenu('rekap-presensi')" id="btn-rekap-presensi" class="sidebar-link w-full flex items-center space-x-3 px-4 py-3 rounded-lg hover:bg-blue-800 transition text-sm">
+                    <i class="fa-solid fa-file-invoice w-5"></i> <span>Rekap Semua Bulanan</span>
+                </button>
+            </nav>
+            <div class="p-4 border-t border-blue-800 bg-blue-950 text-xs text-center text-gray-400">
+                &copy; 2026 SDN 2 Bendosari
+            </div>
+        </div>
+
+        <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/50 z-20 hidden lg:hidden"></div>
+
+        <div class="flex-1 flex flex-col overflow-y-auto w-full">
+            <header class="bg-white shadow-sm px-4 lg:px-8 py-4 flex justify-between items-center sticky top-0 z-10">
+                <div class="flex items-center space-x-3">
+                    <button onclick="toggleSidebar()" class="text-blue-900 text-xl p-2 rounded-lg bg-gray-100 lg:hidden focus:outline-none hover:bg-gray-200">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
+                    <h2 id="menu-title" class="text-md lg:text-xl font-bold text-gray-800 truncate">Dashboard & Statistik</h2>
+                </div>
+                <div class="flex items-center space-x-2 lg:space-x-4 shrink-0">
+                    <span class="text-xs lg:text-sm font-medium text-gray-600 bg-gray-100 px-2.5 py-1.5 rounded-full"><i class="fa-solid fa-calendar-days mr-1 text-blue-900"></i><span id="live-date" class="hidden sm:inline"></span></span>
+                    <button onclick="resetDataKeAwal()" class="text-[10px] lg:text-xs bg-red-100 text-red-700 hover:bg-red-200 px-2 py-2 rounded-lg font-medium transition"><i class="fa-solid fa-rotate-left"></i> <span class="hidden md:inline">Reset Data</span></button>
+                </div>
+            </header>
+
+            <main class="p-4 lg:p-8 flex-1">
+                
+                <div id="menu-dashboard" class="menu-content space-y-6">
+                    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                        <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-blue-600 flex items-center justify-between">
+                            <div><p class="text-xs text-gray-500 font-medium">Siswa</p><p class="text-xl font-bold text-gray-800 mt-0.5" id="count-total">0</p></div>
+                            <div class="p-2 bg-blue-50 text-blue-600 rounded-lg text-sm"><i class="fa-solid fa-users"></i></div>
+                        </div>
+                        <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-green-600 flex items-center justify-between">
+                            <div><p class="text-xs text-gray-500 font-medium">Masuk</p><p class="text-xl font-bold text-green-600 mt-0.5" id="count-masuk">0</p></div>
+                            <div class="p-2 bg-green-50 text-green-600 rounded-lg text-sm"><i class="fa-solid fa-circle-check"></i></div>
+                        </div>
+                        <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-yellow-500 flex items-center justify-between">
+                            <div><p class="text-xs text-gray-500 font-medium">Izin</p><p class="text-xl font-bold text-yellow-600 mt-0.5" id="count-izin">0</p></div>
+                            <div class="p-2 bg-yellow-50 text-yellow-600 rounded-lg text-sm"><i class="fa-solid fa-envelope"></i></div>
+                        </div>
+                        <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-orange-500 flex items-center justify-between">
+                            <div><p class="text-xs text-gray-500 font-medium">Sakit</p><p class="text-xl font-bold text-orange-600 mt-0.5" id="count-sakit">0</p></div>
+                            <div class="p-2 bg-orange-50 text-orange-600 rounded-lg text-sm"><i class="fa-solid fa-briefcase-medical"></i></div>
+                        </div>
+                        <div class="bg-white p-4 rounded-xl shadow-sm border-l-4 border-red-600 flex items-center justify-between col-span-2 sm:col-span-1">
+                            <div><p class="text-xs text-gray-500 font-medium">Alfa</p><p class="text-xl font-bold text-red-600 mt-0.5" id="count-alfa">0</p></div>
+                            <div class="p-2 bg-red-50 text-red-600 rounded-lg text-sm"><i class="fa-solid fa-circle-xmark"></i></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="bg-white p-4 lg:p-6 rounded-xl shadow-sm lg:col-span-1 flex flex-col justify-between">
+                            <h3 class="text-sm font-bold text-gray-700 mb-3"><i class="fa-solid fa-chart-pie text-blue-900 mr-2"></i>Kehadiran Hari Ini</h3>
+                            <div class="relative w-full aspect-square max-w-[160px] mx-auto"><canvas id="chartPresensi"></canvas></div>
+                        </div>
+                        <div class="bg-white p-4 lg:p-6 rounded-xl shadow-sm lg:col-span-2">
+                            <h3 class="text-sm font-bold text-gray-700 mb-3"><i class="fa-solid fa-list-check text-blue-900 mr-2"></i>Ubah Cepat Status</h3>
+                            <div class="overflow-x-auto max-h-[300px]">
+                                <table class="w-full text-left text-xs text-gray-600 min-w-[400px]">
+                                    <thead class="bg-gray-50 text-gray-700 uppercase sticky top-0">
+                                        <tr><th class="p-3">NISN</th><th class="p-3">Nama</th><th class="p-3">Kelas</th><th class="p-3">Aksi</th></tr>
+                                    </thead>
+                                    <tbody id="tabel-dashboard-presensi"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="menu-input-siswa" class="menu-content hidden grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="bg-white p-5 rounded-xl shadow-sm lg:col-span-1 h-fit">
+                        <h3 id="form-title" class="text-md font-bold text-gray-800 mb-3 border-b pb-2 text-blue-900">Tambah Siswa Baru</h3>
+                        <form id="form-siswa" onsubmit="simpanSiswa(event)" class="space-y-3 text-xs">
+                            <input type="hidden" id="edit-index" value="">
+                            <div><label class="block font-semibold uppercase text-gray-500 mb-1">NISN</label><input type="text" id="input-nisn" required class="w-full px-3 py-2 border rounded-lg focus:outline-blue-900"></div>
+                            <div><label class="block font-semibold uppercase text-gray-500 mb-1">Nama Lengkap</label><input type="text" id="input-nama" required class="w-full px-3 py-2 border rounded-lg focus:outline-blue-900"></div>
+                            <div>
+                                <label class="block font-semibold uppercase text-gray-500 mb-1">Kelas</label>
+                                <select id="input-kelas" class="w-full px-3 py-2 border rounded-lg focus:outline-blue-900 bg-white">
+                                    <option value="1">Kelas 1</option><option value="2">Kelas 2</option><option value="3">Kelas 3</option>
+                                    <option value="4">Kelas 4</option><option value="5">Kelas 5</option><option value="6">Kelas 6</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-semibold uppercase text-gray-500 mb-1">Jenis Kelamin</label>
+                                <div class="flex space-x-4 mt-1"><label class="flex items-center"><input type="radio" name="jk" value="L" id="jk-l" checked class="mr-1.5"> Laki-laki</label><label class="flex items-center"><input type="radio" name="jk" value="P" id="jk-p" class="mr-1.5"> Perempuan</label></div>
+                            </div>
+                            <div class="flex space-x-2 pt-2">
+                                <button type="submit" id="btn-submit-form" class="flex-1 bg-blue-900 hover:bg-blue-950 text-white font-bold py-2 rounded-lg shadow transition">Simpan Data</button>
+                                <button type="button" id="btn-batal-edit" onclick="resetFormSiswa()" class="hidden bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-2 px-3 rounded-lg transition">Batal</button>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl shadow-sm lg:col-span-2">
+                        <h3 class="text-md font-bold text-gray-800 mb-3 border-b pb-2">Master Database Siswa</h3>
+                        <div class="overflow-x-auto max-h-[400px]">
+                            <table class="w-full text-left text-xs text-gray-600 min-w-[500px]">
+                                <thead class="bg-gray-50 text-gray-700 uppercase sticky top-0">
+                                    <tr><th class="p-3">NISN</th><th class="p-3">Nama</th><th class="p-3">Kelas</th><th class="p-3">JK</th><th class="p-3">Opsi</th></tr>
+                                </thead>
+                                <tbody id="tabel-master-siswa"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="menu-scan-kamera" class="menu-content hidden max-w-md mx-auto bg-white p-4 lg:p-6 rounded-xl shadow-sm text-center space-y-4">
+                    <div class="border-b pb-2">
+                        <h3 class="text-md font-bold text-emerald-800"><i class="fa-solid fa-camera mr-2"></i>Scan Kamera HP Guru</h3>
+                        <p class="text-[11px] text-gray-500 mt-0.5">Ketuk status, nyalakan kamera, lalu arahkan ke kartu siswa.</p>
+                    </div>
+                    <div>
+                        <div class="grid grid-cols-4 gap-1" id="kamera-status-selector">
+                            <button onclick="setKameraStatus('Masuk')" id="cam-st-Masuk" class="py-2 rounded font-bold text-[10px] shadow bg-green-600 text-white ring-2 ring-green-300">MASUK</button>
+                            <button onclick="setKameraStatus('Izin')" id="cam-st-Izin" class="py-2 rounded font-bold text-[10px] shadow bg-gray-200 text-gray-700">IZIN</button>
+                            <button onclick="setKameraStatus('Sakit')" id="cam-st-Sakit" class="py-2 rounded font-bold text-[10px] shadow bg-gray-200 text-gray-700">SAKIT</button>
+                            <button onclick="setKameraStatus('Alfa')" id="cam-st-Alfa" class="py-2 rounded font-bold text-[10px] shadow bg-gray-200 text-gray-700">ALFA</button>
+                        </div>
+                    </div>
+                    <div class="bg-black rounded-xl overflow-hidden shadow-inner relative border-4 border-gray-100 aspect-square w-full max-w-[280px] mx-auto">
+                        <div id="reader" class="w-full h-full"></div>
+                    </div>
+                    <div class="flex space-x-2 justify-center text-xs">
+                        <button onclick="mulaiKameraGuru()" class="bg-blue-900 text-white px-3 py-2 rounded-lg font-bold shadow hover:bg-blue-950 transition"><i class="fa-solid fa-play mr-1"></i> Hidupkan</button>
+                        <button onclick="hentikanKameraGuru()" class="bg-gray-500 text-white px-3 py-2 rounded-lg font-bold shadow hover:bg-gray-600 transition"><i class="fa-solid fa-stop mr-1"></i> Matikan</button>
+                    </div>
+                    <div id="kamera-scan-result" class="hidden p-3 rounded-xl text-xs font-bold text-center"></div>
+                </div>
+
+                <div id="menu-scan-presensi" class="menu-content hidden max-w-md mx-auto bg-white p-6 rounded-xl shadow-sm text-center space-y-4">
+                    <div class="w-14 h-14 bg-blue-50 text-blue-900 rounded-full flex items-center justify-center mx-auto text-xl"><i class="fa-solid fa-qrcode"></i></div>
+                    <div><h3 class="text-md font-bold text-gray-800">Terminal Pemindai Manual</h3></div>
+                    <div class="space-y-3">
+                        <input type="text" id="scan-input-nisn" placeholder="Ketik NISN / scan alat..." class="w-full px-3 py-2 border rounded-xl text-center font-bold text-md focus:outline-blue-900">
+                        <div class="grid grid-cols-4 gap-1 text-[10px]">
+                            <button onclick="prosesScan('Masuk')" class="bg-green-600 text-white py-2 rounded-lg font-bold shadow hover:bg-green-700">MASUK</button>
+                            <button onclick="prosesScan('Izin')" class="bg-yellow-500 text-white py-2 rounded-lg font-bold shadow hover:bg-yellow-600">IZIN</button>
+                            <button onclick="prosesScan('Sakit')" class="bg-orange-500 text-white py-2 rounded-lg font-bold shadow hover:bg-orange-600">SAKIT</button>
+                            <button onclick="prosesScan('Alfa')" class="bg-red-600 text-white py-2 rounded-lg font-bold shadow hover:bg-red-700">ALFA</button>
+                        </div>
+                    </div>
+                    <div id="scan-result" class="hidden p-3 rounded-xl text-xs font-semibold"></div>
+                </div>
+
+                <div id="menu-rekap-kelas" class="menu-content hidden bg-white p-5 rounded-xl shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-3 gap-3">
+                        <h3 class="text-md font-bold text-gray-800">Laporan Bulanan per Kelas</h3>
+                        <div class="flex items-center space-x-2 w-full sm:w-auto text-xs">
+                            <label class="font-bold text-gray-600">Kelas:</label>
+                            <select id="filter-rekap-tingkat-kelas" onchange="renderRekapPerKelas()" class="bg-gray-50 border border-gray-300 rounded-lg p-1.5 font-semibold bg-white">
+                                <option value="1">Kelas 1</option><option value="2">Kelas 2</option><option value="3">Kelas 3</option>
+                                <option value="4">Kelas 4</option><option value="5">Kelas 5</option><option value="6">Kelas 6</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs text-gray-600 min-w-[550px]">
+                            <thead class="bg-blue-50 text-blue-900 uppercase">
+                                <tr><th class="p-3">NISN</th><th class="p-3">Nama Siswa</th><th class="p-3">Hadir</th><th class="p-3">Izin</th><th class="p-3">Sakit</th><th class="p-3">Alfa</th><th class="p-3">Rasio %</th></tr>
+                            </thead>
+                            <tbody id="tabel-rekap-per-kelas"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="menu-form-cetak-kustom" class="menu-content hidden max-w-xl mx-auto bg-white p-5 rounded-xl shadow-sm space-y-4 text-xs">
+                    <div class="border-b pb-2"><h3 class="text-md font-bold text-blue-900"><i class="fa-solid fa-keyboard mr-2"></i>Form Cetak Kartu Kustom</h3></div>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block font-bold text-gray-600 uppercase mb-1">Nama Lengkap Siswa</label>
+                            <input type="text" id="kustom-nama" placeholder="ADITYA NUGRAHA" class="w-full px-3 py-2 border rounded-lg focus:outline-blue-900 font-medium">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block font-bold text-gray-600 uppercase mb-1">NISN / Nomor Induk</label>
+                                <input type="text" id="kustom-nisn" placeholder="00987654" class="w-full px-3 py-2 border rounded-lg focus:outline-blue-900 font-mono">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-gray-600 uppercase mb-1">Tingkat Kelas</label>
+                                <select id="kustom-kelas" class="w-full px-3 py-2 border rounded-lg focus:outline-blue-900 bg-white">
+                                    <option value="Kelas 1">Kelas 1</option><option value="Kelas 2">Kelas 2</option><option value="Kelas 3">Kelas 3</option>
+                                    <option value="Kelas 4">Kelas 4</option><option value="Kelas 5">Kelas 5</option><option value="Kelas 6">Kelas 6</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-gray-600 uppercase mb-1">Upload Pas Foto</label>
+                            <div class="flex items-center space-x-3 p-3 border-2 border-dashed rounded-lg bg-gray-50">
+                                <input type="file" id="kustom-foto" accept="image/*" onchange="previewFotoKustom(event)" class="text-[11px] text-gray-600 file:mr-3 file:py-1 file:px-2 file:rounded file:border-0 file:bg-blue-50 file:text-blue-900 cursor-pointer">
+                                <div id="wrapper-preview-kecil" class="w-8 h-10 bg-gray-200 rounded border flex items-center justify-center text-[8px] text-gray-400 overflow-hidden font-bold shrink-0">No Image</div>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-gray-600 uppercase mb-1">Nomor untuk QR Code</label>
+                            <input type="text" id="kustom-barcode" placeholder="00987654" class="w-full px-3 py-2 border rounded-lg focus:outline-blue-900 font-mono bg-yellow-50 text-amber-900 font-bold">
+                        </div>
+                        <button onclick="prosesGenerateKartuKustom()" class="w-full bg-amber-500 hover:bg-amber-600 text-blue-950 font-bold py-2.5 rounded-lg shadow-md transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> <span>Buat & Lihat Kartu</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="menu-cetak-kartu" class="menu-content hidden space-y-6">
+                    <div class="overflow-x-auto p-2 flex justify-center">
+                        <div id="area-cetak" class="w-[400px] h-[240px] bg-gradient-to-br from-blue-900 via-blue-800 to-blue-950 rounded-2xl shadow-xl p-4 text-white flex flex-col justify-between relative overflow-hidden border-4 border-amber-400 shrink-0">
+                            <div class="absolute top-0 right-0 w-32 h-32 bg-amber-400 transform rotate-45 translate-x-16 -translate-y-16 opacity-20"></div>
+                            <div class="absolute bottom-0 right-0 w-24 h-6 bg-amber-400 transform -skew-x-12 translate-x-4"></div>
+                            
+                            <div class="flex items-center space-x-3 border-b border-blue-700 pb-2">
+                                <div class="w-10 h-10 bg-white rounded-full flex items-center justify-center text-blue-900 font-black text-xs border-2 border-amber-400">SDN2</div>
+                                <div>
+                                    <h4 class="text-xs font-black tracking-wide text-amber-300">KARTU PELAJAR ELEKTRONIK</h4>
+                                    <p class="text-[10px] font-medium text-gray-300">SD Negeri 2 Bendosari Berkharisma</p>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-1 py-3 items-center space-x-3 min-w-0">
+                                <div id="card-foto-container" class="w-18 h-22 bg-gray-200 rounded-lg border border-amber-400 flex items-center justify-center text-gray-400 overflow-hidden shrink-0">
+                                    <i id="card-foto-placeholder" class="fa-solid fa-user text-3xl pt-2"></i>
+                                    <img id="card-foto-img" class="w-full h-full object-cover hidden" alt="Foto Siswa">
+                                </div>
+                                
+                                <div class="flex-1 space-y-1 text-xs min-w-0 pr-1">
+                                    <div><span class="text-[8px] text-amber-300 block font-semibold uppercase tracking-wider">Nama Lengkap</span><p class="font-bold text-xs tracking-wide truncate uppercase" id="card-nama">-</p></div>
+                                    <div><span class="text-[8px] text-amber-300 block font-semibold uppercase tracking-wider">Nomor Induk (NISN)</span><p class="font-mono font-bold text-xs" id="card-nisn">-</p></div>
+                                    <div><span class="text-[8px] text-amber-300 block font-semibold uppercase tracking-wider">Tingkat Kelas</span><p class="font-bold text-xs" id="card-kelas">-</p></div>
+                                </div>
+
+                                <div class="bg-white p-1.5 rounded-xl flex flex-col items-center shadow-lg border border-amber-400 shrink-0">
+                                    <div id="card-qrcode" class="w-20 h-20 bg-white flex items-center justify-center"></div>
+                                    <span class="text-[8px] font-mono text-black font-bold tracking-wider mt-1" id="card-text-code">-</span>
+                                </div>
+                            </div>
+
+                            <div class="flex justify-between items-end border-t border-blue-700 pt-1.5">
+                                <span class="text-[8px] text-amber-400 italic">Berkharisma, Cerdas, Berakhlak</span>
+                                <span class="text-[8px] text-gray-300">Tahun Ajaran 2026/2027</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-center"><button onclick="window.print()" class="bg-blue-900 text-white font-bold py-2 px-5 rounded-xl shadow-lg inline-flex items-center space-x-2 text-xs transition"><i class="fa-solid fa-print"></i> <span>Cetak Sekarang</span></button></div>
+                </div>
+
+                <div id="menu-rekap-presensi" class="menu-content hidden bg-white p-5 rounded-xl shadow-sm space-y-4">
+                    <div class="flex justify-between items-center border-b pb-3">
+                        <h3 class="text-md font-bold text-gray-800">Laporan Rekap Keseluruhan</h3>
+                        <button onclick="alert('File Excel siap diunduh!')" class="bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold flex items-center space-x-1 shadow"><i class="fa-solid fa-file-excel"></i> <span class="hidden sm:inline">Ekspor Excel</span></button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs text-gray-600 min-w-[550px]">
+                            <thead class="bg-gray-50 text-gray-700 uppercase">
+                                <tr><th class="p-3">NISN</th><th class="p-3">Nama Siswa</th><th class="p-3">Hadir</th><th class="p-3">Izin</th><th class="p-3">Sakit</th><th class="p-3">Alfa</th><th class="p-3">Persentase</th></tr>
+                            </thead>
+                            <tbody id="tabel-rekap-bulanan"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </div>
+
+    <script>
+        const KEY_STORAGE = 'DATA_SISWA_SDN2_PRESENSI';
+        let dataSiswa = [];
+        let chartInstance = null;
+        let base64FotoKustom = "";
+        let qrCodeInstance = null;
+        let html5QrScanner = null;
+        let kameraStatusTerpilih = "Masuk"; 
+
+        const dummyAwal = [
+            { nisn: "00123451", nama: "Ahmad Dhani", kelas: "1", jk: "L", status: "Masuk" },
+            { nisn: "00123452", nama: "Siti Badriah", kelas: "2", jk: "P", status: "Izin" },
+            { nisn: "00123453", nama: "Budi Utomo", kelas: "3", jk: "L", status: "Masuk" },
+            { nisn: "00123454", nama: "Citra Kirana", kelas: "4", jk: "P", status: "Sakit" },
+            { nisn: "00123455", nama: "Eko Prasetyo", kelas: "5", jk: "L", status: "Alfa" },
+            { nisn: "00123456", nama: "Farida Nurhan", kelas: "6", jk: "P", status: "Masuk" }
+        ];
+
+        document.addEventListener("DOMContentLoaded", () => {
+            document.getElementById('live-date').innerText = new Date().toLocaleDateString('id-ID', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
+            if (!localStorage.getItem(KEY_STORAGE)) {
+                localStorage.setItem(KEY_STORAGE, JSON.stringify(dummyAwal));
+            }
+            muatDataDariStorage();
+        });
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar-menu');
+            const overlay = document.getElementById('sidebar-overlay');
+            if (sidebar.classList.contains('-translate-x-full')) {
+                sidebar.classList.remove('-translate-x-full');
+                overlay.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('-translate-x-full');
+                overlay.classList.add('hidden');
+            }
+        }
+
+        function switchMenu(menuId) {
+            if(menuId !== 'scan-kamera') hentikanKameraGuru();
+            document.querySelectorAll('.menu-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.sidebar-link').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(`menu-${menuId}`).classList.remove('hidden');
+            document.getElementById(`btn-${menuId}`).classList.add('active');
+            
+            const titles = { 
+                'dashboard': 'Dashboard & Statistik', 'input-siswa': 'Kelola & Input Data Siswa', 'scan-kamera': 'Scan Kamera HP Guru',
+                'scan-presensi': 'Terminal Pemindai Manual', 'rekap-kelas': 'Rekap Bulanan per Kelas', 'form-cetak-kustom': 'Form Cetak Kartu Kustom',
+                'cetak-kartu': 'Pratinjau Kartu Pelajar', 'rekap-presensi': 'Laporan Keseluruhan' 
+            };
+            document.getElementById('menu-title').innerText = titles[menuId];
+            
+            if (menuId === 'dashboard') reRenderChart();
+            if (menuId === 'rekap-kelas') renderRekapPerKelas();
+
+            const overlay = document.getElementById('sidebar-overlay');
+            if(!overlay.classList.contains('hidden')) toggleSidebar();
+        }
+
+        function setKameraStatus(status) {
+            kameraStatusTerpilih = status;
+            const buttons = document.querySelectorAll('#kamera-status-selector button');
+            buttons.forEach(btn => btn.className = "py-2 rounded font-bold text-[10px] shadow bg-gray-200 text-gray-700");
+            
+            const activeBtn = document.getElementById(`cam-st-${status}`);
+            if(status === 'Masuk') activeBtn.className = "py-2 rounded font-bold text-[10px] shadow bg-green-600 text-white ring-2 ring-green-300";
+            if(status === 'Izin') activeBtn.className = "py-2 rounded font-bold text-[10px] shadow bg-yellow-500 text-white ring-2 ring-yellow-300";
+            if(status === 'Sakit') activeBtn.className = "py-2 rounded font-bold text-[10px] shadow bg-orange-500 text-white ring-2 ring-orange-300";
+            if(status === 'Alfa') activeBtn.className = "py-2 rounded font-bold text-[10px] shadow bg-red-600 text-white ring-2 ring-red-300";
+        }
+
+        function mulaiKameraGuru() {
+            const resultDiv = document.getElementById('kamera-scan-result');
+            resultDiv.classList.add('hidden');
+            html5QrScanner = new Html5Qrcode("reader");
+            const config = { fps: 10, qrbox: { width: 180, height: 180 } };
+
+            html5QrScanner.start(
+                { facingMode: "environment" }, 
+                config,
+                (decodedText) => { prosesAbsensiKamera(decodedText); }
+            ).catch(err => { alert("Berikan izin akses kamera."); });
+        }
+
+        function prosesAbsensiKamera(kodeNisn) {
+            const resultDiv = document.getElementById('kamera-scan-result');
+            const indexSiswa = dataSiswa.findIndex(s => s.nisn === kodeNisn.trim());
+            resultDiv.classList.remove('hidden', 'bg-green-100', 'text-green-800', 'bg-red-100', 'text-red-800');
+
+            if(indexSiswa !== -1) {
+                dataSiswa[indexSiswa].status = kameraStatusTerpilih;
+                simpanKeStorage();
+                resultDiv.classList.add('bg-green-100', 'text-green-800');
+                resultDiv.innerHTML = `✔ BERHASIL: <strong>${dataSiswa[indexSiswa].nama}</strong> (${kameraStatusTerpilih})`;
+                if (navigator.vibrate) navigator.vibrate(100);
+            } else {
+                resultDiv.classList.add('bg-red-100', 'text-red-800');
+                resultDiv.innerHTML = `✘ KODE QR TIDAK DIKENALI.`;
+            }
+        }
+
+        function hentikanKameraGuru() {
+            if (html5QrScanner && html5QrScanner.isScanning) {
+                html5QrScanner.stop().then(() => { document.getElementById("reader").innerHTML = ""; }).catch(err => console.log(err));
+            }
+        }
+
+        // UKURAN QR CODE DI UBAH MENJADI 80x80 AGAR FULL JELAS SISI DATA
+        function updateQRCodeKartu(textValue) {
+            const qrContainer = document.getElementById("card-qrcode");
+            qrContainer.innerHTML = ""; 
+            qrCodeInstance = new QRCode(qrContainer, { 
+                text: textValue, 
+                width: 80, 
+                height: 80, 
+                colorDark: "#000000", 
+                colorLight: "#ffffff", 
+                correctLevel: QRCode.CorrectLevel.H 
+            });
+            document.getElementById('card-text-code').innerText = textValue;
+        }
+
+        function previewFotoKustom(event) {
+            const file = event.target.files[0];
+            const previewKecil = document.getElementById('wrapper-preview-kecil');
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) { base64FotoKustom = e.target.result; previewKecil.innerHTML = `<img src="${base64FotoKustom}" class="w-full h-full object-cover">`; };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function muatDataDariStorage() { dataSiswa = JSON.parse(localStorage.getItem(KEY_STORAGE)); renderSemua(); }
+        function simpanKeStorage() { localStorage.setItem(KEY_STORAGE, JSON.stringify(dataSiswa)); renderSemua(); }
+
+        function resetDataKeAwal() {
+            if(confirm("Reset database ke contoh bawaan?")) {
+                localStorage.setItem(KEY_STORAGE, JSON.stringify(dummyAwal));
+                base64FotoKustom = "";
+                document.getElementById('wrapper-preview-kecil').innerHTML = "No Image";
+                document.getElementById('kustom-foto').value = "";
+                hentikanKameraGuru();
+                muatDataDariStorage();
+            }
+        }
+
+        function prosesGenerateKartuKustom() {
+            const nama = document.getElementById('kustom-nama').value.trim();
+            const nisn = document.getElementById('kustom-nisn').value.trim();
+            const kelas = document.getElementById('kustom-kelas').value;
+            const dataQR = document.getElementById('kustom-barcode').value.trim();
+            if(!nama || !nisn || !dataQR) { alert("Lengkapi data teks!"); return; }
+
+            document.getElementById('card-nama').innerText = nama.toUpperCase();
+            document.getElementById('card-nisn').innerText = nisn;
+            document.getElementById('card-kelas').innerText = kelas;
+
+            const imgEl = document.getElementById('card-foto-img');
+            const placeholderEl = document.getElementById('card-foto-placeholder');
+            if(base64FotoKustom !== "") { imgEl.src = base64FotoKustom; imgEl.classList.remove('hidden'); placeholderEl.classList.add('hidden'); }
+            else { imgEl.src = ""; imgEl.classList.add('hidden'); placeholderEl.classList.remove('hidden'); }
+
+            updateQRCodeKartu(dataQR);
+            switchMenu('cetak-kartu');
+        }
+
+        function renderSemua() {
+            const counts = { total: dataSiswa.length, masuk: 0, izin: 0, sakit: 0, alfa: 0 };
+            let htmlDashboard = '', htmlMaster = '', htmlRekap = '';
+
+            dataSiswa.forEach((s, index) => {
+                counts[s.status.toLowerCase()]++;
+                htmlDashboard += `<tr class="border-b hover:bg-gray-50"><td class="p-3 font-semibold">${s.nisn}</td><td class="p-3 font-medium text-gray-800">${s.nama}</td><td class="p-3">Kls ${s.kelas}</td><td class="p-3 flex space-x-1"><button onclick="ubahStatusSiswa(${index}, 'Masuk')" class="px-1.5 py-0.5 rounded font-bold ${s.status === 'Masuk' ? 'bg-green-600 text-white' : 'bg-gray-200'}">M</button><button onclick="ubahStatusSiswa(${index}, 'Izin')" class="px-1.5 py-0.5 rounded font-bold ${s.status === 'Izin' ? 'bg-yellow-500 text-white' : 'bg-gray-200'}">I</button><button onclick="ubahStatusSiswa(${index}, 'Sakit')" class="px-1.5 py-0.5 rounded font-bold ${s.status === 'Sakit' ? 'bg-orange-500 text-white' : 'bg-gray-200'}">S</button><button onclick="ubahStatusSiswa(${index}, 'Alfa')" class="px-1.5 py-0.5 rounded font-bold ${s.status === 'Alfa' ? 'bg-red-600 text-white' : 'bg-gray-200'}">A</button></td></tr>`;
+                htmlMaster += `<tr class="border-b hover:bg-gray-50"><td class="p-3 font-mono">${s.nisn}</td><td class="p-3 font-medium text-gray-800">${s.nama}</td><td class="p-3">Kelas ${s.kelas}</td><td class="p-3">${s.jk}</td><td class="p-3 flex space-x-1"><button onclick="aksiAkrabEdit(${index})" class="text-amber-700 bg-amber-100 p-1.5 rounded font-bold"><i class="fa-solid fa-pen-to-square"></i></button><button onclick="hapusSiswa(${index})" class="text-red-700 bg-red-100 p-1.5 rounded font-bold"><i class="fa-solid fa-trash"></i></button><button onclick="muatKeKartu('${s.nisn}')" class="text-blue-900 bg-blue-100 p-1.5 rounded font-bold"><i class="fa-solid fa-id-card"></i></button></td></tr>`;
+                let totalHadir = s.status === 'Masuk' ? 24 : 23;
+                htmlRekap += `<tr class="border-b hover:bg-gray-50"><td class="p-3 font-mono">${s.nisn}</td><td class="p-3 font-medium text-gray-800">${s.nama}</td><td class="p-3 text-green-600 font-bold">${totalHadir}</td><td class="p-3 text-yellow-600">${s.status === 'Izin' ? 1 : 0}</td><td class="p-3 text-orange-600">${s.status === 'Sakit' ? 1 : 0}</td><td class="p-3 text-red-600">${s.status === 'Alfa' ? 1 : 0}</td><td class="p-3 font-bold text-blue-900">${((totalHadir/24)*100).toFixed(0)}%</td></tr>`;
+            });
+
+            document.getElementById('count-total').innerText = dataSiswa.length;
+            document.getElementById('count-masuk').innerText = counts.masuk;
+            document.getElementById('count-izin').innerText = counts.izin;
+            document.getElementById('count-sakit').innerText = counts.sakit;
+            document.getElementById('count-alfa').innerText = counts.alfa;
+            document.getElementById('tabel-dashboard-presensi').innerHTML = htmlDashboard;
+            document.getElementById('tabel-master-siswa').innerHTML = htmlMaster;
+            document.getElementById('tabel-rekap-bulanan').innerHTML = htmlRekap;
+            reRenderChart();
+        }
+
+        function renderRekapPerKelas() {
+            const kelasDipilih = document.getElementById('filter-rekap-tingkat-kelas').value;
+            const containerTabel = document.getElementById('tabel-rekap-per-kelas');
+            if(!containerTabel) return;
+
+            const dataFilter = dataSiswa.filter(s => s.kelas === kelasDipilih);
+            let htmlKamarKelas = '';
+            if (dataFilter.length === 0) { htmlKamarKelas = `<tr><td colspan="7" class="p-4 text-center text-gray-400 italic">Kosong</td></tr>`; } 
+            else {
+                dataFilter.forEach(s => {
+                    let rasio = (s.status === 'Masuk' ? 100 : 92);
+                    htmlKamarKelas += `<tr class="border-b hover:bg-gray-50"><td class="p-3 font-mono">${s.nisn}</td><td class="p-3 font-medium text-gray-800">${s.nama}</td><td class="p-3 text-green-600">${s.status === 'Masuk' ? '24':'22'} H</td><td class="p-3 text-yellow-600">${s.status === 'Izin' ? '2':'0'} H</td><td class="p-3 text-orange-600">${s.status === 'Sakit' ? '2':'0'} H</td><td class="p-3 text-red-500">${s.status === 'Alfa' ? '2':'0'} H</td><td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-green-100 text-green-800">${rasio}%</span></td></tr>`;
+                });
+            }
+            containerTabel.innerHTML = htmlKamarKelas;
+        }
+
+        function reRenderChart() {
+            const ctx = document.getElementById('chartPresensi');
+            if (!ctx) return;
+            const msk = parseInt(document.getElementById('count-masuk').innerText) || 0;
+            const izn = parseInt(document.getElementById('count-izin').innerText) || 0;
+            const skt = parseInt(document.getElementById('count-sakit').innerText) || 0;
+            const alf = parseInt(document.getElementById('count-alfa').innerText) || 0;
+
+            if (chartInstance) chartInstance.destroy();
+            chartInstance = new Chart(ctx, { type: 'doughnut', data: { labels: ['Masuk', 'Izin', 'Sakit', 'Alfa'], datasets: [{ data: [msk, izn, skt, alf], backgroundColor: ['#16a34a', '#eab308', '#f97316', '#dc2626'], borderWidth: 1 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+        }
+
+        function simpanSiswa(e) {
+            e.preventDefault();
+            const idEdit = document.getElementById('edit-index').value;
+            const nisn = document.getElementById('input-nisn').value;
+            const nama = document.getElementById('input-nama').value;
+            const kelas = document.getElementById('input-kelas').value;
+            const jk = document.querySelector('input[name="jk"]:checked').value;
+
+            if (idEdit === "") {
+                if (dataSiswa.some(s => s.nisn === nisn)) { alert("NISN sudah terdaftar!"); return; }
+                dataSiswa.push({ nisn, nama, kelas, jk, status: "Alfa" });
+            } else {
+                dataSiswa[idEdit].nisn = nisn; dataSiswa[idEdit].nama = nama; dataSiswa[idEdit].kelas = kelas; dataSiswa[idEdit].jk = jk;
+            }
+            resetFormSiswa(); simpanKeStorage(); alert("Database Diperbarui!");
+        }
+
+        function aksiAkrabEdit(index) {
+            const siswa = dataSiswa[index];
+            document.getElementById('form-title').innerText = "Edit Data Siswa";
+            document.getElementById('edit-index').value = index;
+            document.getElementById('input-nisn').value = siswa.nisn;
+            document.getElementById('input-nama').value = siswa.nama;
+            document.getElementById('input-kelas').value = siswa.kelas;
+            if(siswa.jk === 'L') document.getElementById('jk-l').checked = true; else document.getElementById('jk-p').checked = true;
+            document.getElementById('btn-submit-form').innerText = "Simpan Perubahan";
+            document.getElementById('btn-batal-edit').classList.remove('hidden');
+        }
+
+        function resetFormSiswa() {
+            document.getElementById('form-title').innerText = "Tambah Siswa Baru";
+            document.getElementById('edit-index').value = ""; document.getElementById('form-siswa').reset();
+            document.getElementById('btn-submit-form').innerText = "Simpan Data"; document.getElementById('btn-batal-edit').classList.add('hidden');
+        }
+
+        function hapusSiswa(index) { if(confirm("Hapus siswa ini?")) { dataSiswa.splice(index, 1); simpanKeStorage(); } }
+        function ubahStatusSiswa(index, statusBaru) { dataSiswa[index].status = statusBaru; simpanKeStorage(); }
+
+        function muatKeKartu(nisn) {
+            const siswa = dataSiswa.find(s => s.nisn === nisn);
+            if(siswa) {
+                document.getElementById('card-nama').innerText = siswa.nama.toUpperCase();
+                document.getElementById('card-nisn').innerText = siswa.nisn;
+                document.getElementById('card-kelas').innerText = `Kelas ${siswa.kelas}`;
+                document.getElementById('card-foto-img').classList.add('hidden');
+                document.getElementById('card-foto-placeholder').classList.remove('hidden');
+                updateQRCodeKartu(siswa.nisn);
+                switchMenu('cetak-kartu');
+            }
+        }
+
+        // FUNGSI TERMINAL
+        function prosesScan(statusBaru) {
+            const inputNisn = document.getElementById('scan-input-nisn').value.trim();
+            const resDiv = document.getElementById('scan-result');
+            const indexSiswa = dataSiswa.findIndex(s => s.nisn === inputNisn);
+            resDiv.classList.remove('hidden', 'bg-green-100', 'text-green-800', 'bg-red-100', 'text-red-800');
+
+            if (indexSiswa !== -1) {
+                dataSiswa[indexSiswa].status = statusBaru; simpanKeStorage();
+                resDiv.classList.add('bg-green-100', 'text-green-800');
+                resDiv.innerHTML = `Sukses! Status ${dataSiswa[indexSiswa].nama} diubah.`;
+                document.getElementById('scan-input-nisn').value = '';
+            } else {
+                resDiv.classList.add('bg-red-100', 'text-red-800'); resDiv.innerHTML = `Gagal! Kode tidak dikenal.`;
+            }
+        }
+    </script>
+</body>
+</html>
